@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { ArrowClockwise, ArrowUp, CaretDown, Check, Copy, Microphone, Paperclip, PencilSimple, Square, Trash, UserGear, Waveform, X } from "@phosphor-icons/react";
-import { deleteConversation } from "@/app/actions";
+import { ArrowClockwise, ArrowUp, CaretDown, Check, Copy, Link as LinkIcon, Microphone, Paperclip, PencilSimple, Square, Trash, UserGear, Waveform, X } from "@phosphor-icons/react";
+import { deleteConversation, shareConversation } from "@/app/actions";
 
 type Part = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
 export type Msg = { id?: string; role: "user" | "assistant"; content: string | Part[]; model?: string | null };
@@ -250,7 +250,12 @@ export default function Chat({ conversationId, initial = [], initialModel, model
           )}
         </div>
         {id && (
-          <form action={deleteConversation} style={{ position: "absolute", right: 12 }}>
+          <form action={deleteConversation} style={{ position: "absolute", right: 12, display: "flex", gap: 4 }}>
+            <button aria-label="Share chat" className="icon-btn" onClick={async (e) => {
+              const b = e.currentTarget;
+              if (await shareConversation(id)) { await navigator.clipboard.writeText(`${location.origin}/s/${id}`); b.dataset.done = "1"; b.title = "Link copied"; }
+              else setError("Could not share this chat.");
+            }} title="Share: copy a read-only link" type="button"><LinkIcon size={16} /></button>
             <input name="id" type="hidden" value={id} />
             <button aria-label="Delete chat" className="icon-btn" title={`Delete “${title ?? "chat"}”`} type="submit"><Trash size={16} /></button>
           </form>

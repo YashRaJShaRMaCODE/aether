@@ -57,6 +57,14 @@ export async function deleteConversation(form: FormData) {
   redirect("/chat");
 }
 
+/** Turns on the read-only link /s/<id> for one of your chats. */
+export async function shareConversation(id: string) {
+  const me = await member();
+  if (!me) return false;
+  const { error } = await me.sb.from("conversations").update({ shared: true }).eq("id", id).eq("user_id", me.id);
+  return !error;
+}
+
 export async function invite(_: unknown, form: FormData) {
   const me = await member();
   if (!me?.isAdmin) return { error: "Only admins can invite." };
