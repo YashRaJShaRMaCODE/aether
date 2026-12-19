@@ -1,0 +1,253 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import { ArrowUp, CaretDown, Check, Copy, Paperclip, Square, Trash, X } from "@phosphor-icons/react";
+import { deleteConversation } from "@/app/actions";
+
+type Part = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
+export type Msg = { id?: string; role: "user" | "assistant"; content: string | Part[]; model?: string | null };
+type Mode = { id: string; label: string; note: string };
+type Attachment = { name: string; part: Part; preview?: string };
+
+const suggestions = [
+  { t: "Explain simply", p: "Explain how credit card interest works, in simple Hindi and English." },
+  { t: "Plan a week", p: "Plan healthy vegetarian dinners for a family of four this week, with a shopping list." },
+  { t: "Write for me", p: "Write a polite email asking my landlord to fix the water heater." },
+  { t: "Debug code", p: "Why does my React useEffect run twice in development?" },
+];
+
+const TEXT_EXT = /\.(txt|md|csv|json|js|ts|tsx|jsx|py|java|c|cpp|go|rs|html|css|sql|yml|yaml|xml|log)$/i;
+
+/** Shrinks a photo to at most 1600px on its long side so uploads stay small. */
+async function shrink(file: File) {
+  const bmp = await createImageBitmap(file);
+  const s = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement("canvas");
+  c.width = Math.round(bmp.width * s);
+  c.height = Math.round(bmp.height * s);
+  c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", 0.86);
+}
+
+function textOf(c: Msg["content"]) {
+  return typeof c === "string" ? c : c.filter((p): p is Extract<Part, { type: "text" }> => p.type === "text").map((p) => p.text).join("\n");
+}
+
+function CopyBtn({ text }: { text: string }) {
+  const [done, setDone] = useState(false);
+  return (
+    <button aria-label="Copy" className="icon-btn" onClick={() => { navigator.clipboard.writeText(text); setDone(true); setTimeout(() => setDone(false), 1400); }} type="button">
+      {done ? <Check size={15} /> : <Copy size={15} />}
+    </button>
+  );
+}
+
+export default function Chat({ conversationId, initial = [], initialModel, models, modes, title }: {
+  conversationId?: string; initial?: Msg[]; initialModel?: string; models: string[]; modes: Mode[]; title?: string;
+}) {
+  const router = useRouter();
+  const [id, setId] = useState(conversationId);
+  const [msgs, setMsgs] = useState<Msg[]>(initial);
+  const [input, setInput] = useState("");
+  const [files, setFiles] = useState<Attachment[]>([]);
+  const [model, setModel] = useState(initialModel ?? modes[0].id);
+  const [menu, setMenu] = useState(false);
+  const [filter, setFilter] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const abort = useRef<AbortController | null>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
+  const pinned = useRef(true);
+
+  const label = modes.find((m) => m.id === model)?.label ?? model.split("/").pop();
+
+  useEffect(() => {
+    const el = scroller.current;
+    if (el && pinned.current) el.scrollTop = el.scrollHeight;
+  }, [msgs]);
+
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 220)}px`;
+  }, [input]);
+
+  async function addFiles(list: FileList | File[]) {
+    setError("");
+    for (const f of Array.from(list)) {
+      if (f.size > 20 * 1024 * 1024) { setError(`${f.name} is over 20 MB.`); continue; }
+      if (f.type.startsWith("image/")) {
+        const url = await shrink(f);
+        setFiles((a) => [...a, { name: f.name, part: { type: "image_url", image_url: { url } }, preview: url }]);
+      } else if (f.type.startsWith("text/") || TEXT_EXT.test(f.name)) {
+        const text = (await f.text()).slice(0, 120_000);
+        setFiles((a) => [...a, { name: f.name, part: { type: "text", text: `File: ${f.name}\n\`\`\`\n${text}\n\`\`\`` } }]);
+      } else {
+        setError(`${f.name}: images and text or code files work today.`);
+      }
+    }
+  }
+
+  async function send(text = input) {
+    const t = text.trim();
+    if ((!t && !files.length) || busy) return;
+    const content: Part[] = [...files.map((f) => f.part), ...(t ? [{ type: "text" as const, text: t }] : [])];
+    setMsgs((m) => [...m, { role: "user", content }, { role: "assistant", content: "" }]);
+    setInput(""); setFiles([]); setError(""); setBusy(true);
+    pinned.current = true;
+    const ctl = new AbortController();
+    abort.current = ctl;
+    try {
+      const res = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ conversationId: id, model, content }), signal: ctl.signal });
+      const newId = res.headers.get("X-Conversation-Id") ?? (res.ok ? null : (await res.clone().json().catch(() => ({}))).conversationId);
+      if (newId && !id) { setId(newId); window.history.replaceState(null, "", `/chat/${newId}`); }
+      if (!res.ok || !res.body) throw new Error((await res.json().catch(() => ({}))).error ?? "Something went wrong.");
+      const reader = res.body.getReader();
+      const dec = new TextDecoder();
+      let buf = "", out = "", used: string | undefined;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        const lines = buf.split("\n");
+        buf = lines.pop() ?? "";
+        for (const line of lines) {
+          if (!line.startsWith("data:")) continue;
+          const d = line.slice(5).trim();
+          if (!d || d === "[DONE]") continue;
+          try {
+            const j = JSON.parse(d);
+            used = j.model ?? used;
+            out += j.choices?.[0]?.delta?.content ?? "";
+          } catch {}
+        }
+        setMsgs((m) => [...m.slice(0, -1), { role: "assistant", content: out, model: used }]);
+      }
+      if (!out) throw new Error("No answer came back. The free limit may be used up for now; try again shortly or pick another model.");
+    } catch (e) {
+      if ((e as Error).name !== "AbortError") {
+        setError((e as Error).message);
+        setMsgs((m) => (m.at(-1)?.role === "assistant" && !textOf(m.at(-1)!.content) ? m.slice(0, -1) : m));
+      }
+    } finally {
+      setBusy(false);
+      abort.current = null;
+      router.refresh();
+    }
+  }
+
+  const shown = modes.filter((m) => !filter || m.label.toLowerCase().includes(filter.toLowerCase()));
+  const extra = filter ? models.filter((m) => m.toLowerCase().includes(filter.toLowerCase())).slice(0, 60) : [];
+
+  return (
+    <>
+      <header className="chat-head">
+        <div className="picker">
+          <button aria-expanded={menu} aria-haspopup="listbox" className="picker-btn" onClick={() => setMenu((v) => !v)} type="button">
+            {label} <CaretDown size={13} />
+          </button>
+          {menu && (
+            <div className="picker-menu" onKeyDown={(e) => e.key === "Escape" && setMenu(false)} role="listbox">
+              <input aria-label="Find a model" autoFocus className="field side-search" onChange={(e) => setFilter(e.target.value)} placeholder={`Search ${models.length} models`} style={{ marginBottom: 6 }} value={filter} />
+              {shown.map((m) => (
+                <button aria-selected={m.id === model} className="picker-opt" key={m.id} onClick={() => { setModel(m.id); setMenu(false); }} role="option" type="button">
+                  {m.label}<small>{m.note}</small>
+                </button>
+              ))}
+              {extra.length > 0 && <div className="picker-sep">Specific models</div>}
+              {extra.map((m) => (
+                <button aria-selected={m === model} className="picker-opt mono" key={m} onClick={() => { setModel(m); setMenu(false); }} role="option" style={{ fontSize: 12.5 }} type="button">{m}</button>
+              ))}
+              {!filter && <p className="note" style={{ padding: "8px 12px", fontSize: 12 }}>Type to search every model by name.</p>}
+            </div>
+          )}
+        </div>
+        {id && (
+          <form action={deleteConversation} style={{ position: "absolute", right: 12 }}>
+            <input name="id" type="hidden" value={id} />
+            <button aria-label="Delete chat" className="icon-btn" title={`Delete “${title ?? "chat"}”`} type="submit"><Trash size={16} /></button>
+          </form>
+        )}
+      </header>
+
+      {msgs.length === 0 ? (
+        <div className="empty">
+          <div>
+            <h1 className="display chrome-text">What&apos;s on your mind?</h1>
+            <p className="note">Ask anything. Paste a photo. Drop in a file.</p>
+            <div className="suggest">
+              {suggestions.map((s) => <button key={s.t} onClick={() => send(s.p)} type="button"><b>{s.t}</b>{s.p}</button>)}
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="thread" onScroll={(e) => { const el = e.currentTarget; pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; }} ref={scroller}>
+          <div className="thread-inner" aria-live="polite">
+            {msgs.map((m, i) => m.role === "user" ? (
+              <div className="msg-user" key={i}>
+                {typeof m.content !== "string" && m.content.map((p, k) => p.type === "image_url"
+                  // eslint-disable-next-line @next/next/no-img-element -- user-pasted data URL
+                  ? <img alt="Attached" key={k} src={p.image_url.url} />
+                  : null)}
+                {typeof m.content === "string" ? m.content : m.content.filter((p) => p.type === "text").map((p) => (p as { text: string }).text.startsWith("File: ") ? `Attached: ${(p as { text: string }).text.split("\n")[0].slice(6)}` : (p as { text: string }).text).join("\n")}
+              </div>
+            ) : (
+              <div className="msg-ai" key={i}>
+                <span className="orb" data-live={busy && i === msgs.length - 1} />
+                <div style={{ minWidth: 0 }}>
+                  <div className="prose"><ReactMarkdown remarkPlugins={[remarkGfm]}>{textOf(m.content) || " "}</ReactMarkdown></div>
+                  {!(busy && i === msgs.length - 1) && textOf(m.content) && (
+                    <div className="msg-meta"><CopyBtn text={textOf(m.content)} />{m.model && <span className="mono">{m.model}</span>}</div>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="composer-wrap">
+        <form className="composer" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); addFiles(e.dataTransfer.files); }} onSubmit={(e) => { e.preventDefault(); send(); }}>
+          {files.length > 0 && (
+            <div className="attach-row">
+              {files.map((f, i) => (
+                <span className="chip" key={i}>
+                  {/* eslint-disable-next-line @next/next/no-img-element -- local preview */}
+                  {f.preview && <img alt="" src={f.preview} />}
+                  <span>{f.name}</span>
+                  <button aria-label={`Remove ${f.name}`} className="icon-btn" onClick={() => setFiles((a) => a.filter((_, k) => k !== i))} style={{ width: 24, height: 24 }} type="button"><X size={12} /></button>
+                </span>
+              ))}
+            </div>
+          )}
+          <label className="sr-only" htmlFor="prompt">Message</label>
+          <textarea
+            id="prompt"
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }}
+            onPaste={(e) => { const imgs = Array.from(e.clipboardData.files); if (imgs.length) { e.preventDefault(); addFiles(imgs); } }}
+            placeholder="Message Aether"
+            ref={box}
+            rows={1}
+            value={input}
+          />
+          <div className="composer-row">
+            <label aria-label="Attach files" className="icon-btn" style={{ cursor: "pointer" }} title="Attach images or files">
+              <Paperclip size={18} />
+              <input hidden multiple onChange={(e) => { if (e.target.files) addFiles(e.target.files); e.target.value = ""; }} type="file" />
+            </label>
+            {busy
+              ? <button aria-label="Stop" className="send" onClick={() => abort.current?.abort()} type="button"><Square size={14} weight="fill" /></button>
+              : <button aria-label="Send" className="send" disabled={!input.trim() && !files.length} type="submit"><ArrowUp size={18} weight="bold" /></button>}
+          </div>
+        </form>
+        {error ? <p className="hint note err" role="alert">{error}</p> : <p className="hint">Aether can be wrong. Check anything important.</p>}
+      </div>
+    </>
+  );
+}
