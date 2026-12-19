@@ -9,19 +9,34 @@ const call = (base: string | undefined, key: string | undefined, path: string, i
     signal: init.signal,
   });
 
+type Provider = { url: string; key: string; model: string };
+const direct: Provider[] = JSON.parse(process.env.PROVIDERS || "[]");
+
 /**
  * Every model call goes to one router (OmniRoute), which holds the provider accounts and falls back between them.
- * If the router itself is down, chat calls go straight to one OpenAI-compatible provider (FALLBACK_URL/KEY/MODEL).
+ * If the router is down or out of quota, chat calls walk the PROVIDERS list (OpenAI-compatible, in order) instead.
  */
 export async function upstream(path: string, init: Init = {}) {
-  const res = await call(process.env.OMNIROUTE_URL, process.env.OMNIROUTE_KEY, path, init).catch(() => null);
-  const { FALLBACK_URL: url, FALLBACK_KEY: key, FALLBACK_MODEL: model } = process.env;
-  if ((res && res.status < 500) || !url || !key || path !== "/v1/chat/completions") {
+  let res = await call(process.env.OMNIROUTE_URL, process.env.OMNIROUTE_KEY, path, init).catch(() => null);
+  if (path !== "/v1/chat/completions" || (res && res.status < 500 && res.status !== 429)) {
     if (!res) throw new Error("router unreachable");
     return res;
   }
   const body = init.body as Record<string, unknown>;
-  return call(url, key, path, { ...init, body: { ...body, model: model ?? body.model } });
+  const { stream_options, ...rest } = body;
+  for (const p of direct) {
+    // Gemini rejects stream_options; the others accept it, and the usage it adds is all we lose.
+    const next = await fetch(p.url, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${p.key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ ...rest, ...(p.url.includes("googleapis") ? {} : { stream_options }), model: p.model }),
+      signal: init.signal,
+    }).catch(() => null);
+    if (next?.ok) return next;
+    res = next ?? res;
+  }
+  if (!res) throw new Error("no model reachable");
+  return res;
 }
 
 export type Usage = { prompt_tokens?: number; completion_tokens?: number };
