@@ -37,6 +37,7 @@ export default function Astra() {
           <p className="lede">Say her name, say what you want. Astra lives on your laptop, listens in Hinglish, and does the work while you keep going.</p>
           <div className="land-row">
             <a className="btn btn-solid" href="#install">Install Astra</a>
+            <a className="btn" href="/aether.apk" download>Android app</a>
             <a className="btn" href="https://github.com/YashRaJShaRMaCODE/astra" rel="noreferrer" target="_blank">Source</a>
           </div>
         </Rise>

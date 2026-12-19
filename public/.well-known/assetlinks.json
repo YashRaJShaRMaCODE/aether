@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "app.vercel.aether_yrs.twa",
+        "sha256_cert_fingerprints": ["13:CC:C4:A8:BF:2A:4A:9A:27:17:8A:F6:96:7F:9B:BB:4D:45:7A:E7:18:3B:2E:43:09:6E:B5:DC:0C:56:2B:13"]
+      }
+    }]
