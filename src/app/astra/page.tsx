@@ -16,7 +16,7 @@ const pillars = [
 const steps = [
   { t: "Make a key", b: <>Sign in to Aether and create an API key on the <Link href="/keys">keys page</Link>.</> },
   { t: "Run one line", b: <>Open PowerShell, paste the command below and press Enter. Paste your key when it asks.</> },
-  { t: "Talk", b: <>Press <b>Ctrl+Esc</b> to switch Astra on, then say <b>&ldquo;Astra&rdquo;</b> or press <b>Ctrl+Alt+N</b>.</> },
+  { t: "Talk", b: <>She starts with Windows. Say <b>&ldquo;Astra&rdquo;</b> or press <b>Ctrl+Alt+N</b>. <b>Ctrl+Alt+A</b> turns her off or on.</> },
 ];
 
 export default function Astra() {
