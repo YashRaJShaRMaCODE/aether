@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { ArrowClockwise, ArrowUp, CaretDown, Check, Copy, Microphone, Paperclip, PencilSimple, Square, Trash, Waveform, X } from "@phosphor-icons/react";
+import { ArrowClockwise, ArrowUp, CaretDown, Check, Copy, Microphone, Paperclip, PencilSimple, Square, Trash, UserGear, Waveform, X } from "@phosphor-icons/react";
 import { deleteConversation } from "@/app/actions";
 
 type Part = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
@@ -91,6 +91,8 @@ export default function Chat({ conversationId, initial = [], initialModel, model
   const pinned = useRef(true);
   const [talk, setTalk] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [about, setAbout] = useState(""); // custom instructions, kept on this device
+  const [aboutOpen, setAboutOpen] = useState(false);
   const talking = useRef(false);
   const [phase, setPhase] = useState<"listen" | "think" | "speak">("listen");
   const rec = useRef<Rec | null>(null);
@@ -178,7 +180,7 @@ export default function Chat({ conversationId, initial = [], initialModel, model
     const ctl = new AbortController();
     abort.current = ctl;
     try {
-      const res = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(retry ? { conversationId: id, model, retry, ...(edit && { content }) } : { conversationId: id, model, content }), signal: ctl.signal });
+      const res = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(retry ? { conversationId: id, model, about: localStorage.getItem("aether-about") ?? "", retry, ...(edit && { content }) } : { conversationId: id, model, about: localStorage.getItem("aether-about") ?? "", content }), signal: ctl.signal });
       const newId = res.headers.get("X-Conversation-Id") ?? (res.ok ? null : (await res.clone().json().catch(() => ({}))).conversationId);
       if (newId && !id) { setId(newId); window.history.replaceState(null, "", `/chat/${newId}`); }
       if (!res.ok || !res.body) throw new Error((await res.json().catch(() => ({}))).error ?? "Something went wrong.");
@@ -316,6 +318,12 @@ export default function Chat({ conversationId, initial = [], initialModel, model
               ))}
             </div>
           )}
+          {aboutOpen && (
+            <div className="about-box">
+              <label className="note" htmlFor="about">What should Aether know about you and how should it reply?</label>
+              <textarea id="about" maxLength={1500} onChange={(e) => { setAbout(e.target.value); localStorage.setItem("aether-about", e.target.value); }} placeholder="I'm a student in Jaipur. Reply in short Hinglish." rows={3} value={about} />
+            </div>
+          )}
           <label className="sr-only" htmlFor="prompt">Message</label>
           <textarea
             id="prompt"
@@ -332,6 +340,7 @@ export default function Chat({ conversationId, initial = [], initialModel, model
               <Paperclip size={18} />
               <input hidden multiple onChange={(e) => { if (e.target.files) addFiles(e.target.files); e.target.value = ""; }} type="file" />
             </label>
+            <button aria-expanded={aboutOpen} aria-label="Custom instructions" className="icon-btn" onClick={() => { setAbout(localStorage.getItem("aether-about") ?? ""); setAboutOpen((o) => !o); }} title="Custom instructions" type="button"><UserGear size={18} /></button>
             <button aria-label={talk ? "Stop talking" : "Talk"} aria-pressed={talk} className="icon-btn" data-live={talk} onClick={toggleTalk} style={{ marginLeft: "auto", marginRight: 6, color: talk ? "var(--accent, currentColor)" : undefined }} title={talk ? "Voice on: tap to stop" : "Talk to Aether"} type="button">
               {talk ? <Waveform size={18} weight="bold" /> : <Microphone size={18} />}
             </button>

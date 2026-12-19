@@ -16,7 +16,7 @@ export async function POST(req: Request) {
 
   const raw = await req.text();
   if (raw.length > MAX_BYTES) return Response.json({ error: "That message is too large. Keep attachments under 6 MB." }, { status: 413 });
-  const { conversationId, model, retry, ...body } = JSON.parse(raw) as { conversationId?: string; model?: string; content?: Part[]; retry?: boolean };
+  const { conversationId, model, retry, about, ...body } = JSON.parse(raw) as { conversationId?: string; model?: string; about?: string; content?: Part[]; retry?: boolean };
   let content = body.content ?? [];
   if (!retry && (!Array.isArray(content) || !content.length)) return Response.json({ error: "Empty message." }, { status: 400 });
   if (retry && !conversationId) return Response.json({ error: "Nothing to retry." }, { status: 400 });
@@ -55,7 +55,7 @@ export async function POST(req: Request) {
   if (!retry) await me.sb.from("messages").insert({ conversation_id: id, user_id: me.id, role: "user", content });
 
   const up = await upstream("/v1/chat/completions", {
-    body: { model: routed, stream: true, stream_options: { include_usage: true }, messages: [{ role: "system", content: SYSTEM }, ...history, { role: "user", content }] },
+    body: { model: routed, stream: true, stream_options: { include_usage: true }, messages: [{ role: "system", content: about?.trim() ? `${SYSTEM}\n\nThe user wrote this about themselves and how to reply:\n${about.slice(0, 1500)}` : SYSTEM }, ...history, { role: "user", content }] },
     signal: req.signal,
   }).catch(() => null);
   if (!up?.ok || !up.body) {

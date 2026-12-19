@@ -215,3 +215,5 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 .msg-user .msg-edit { margin-left: 6px; opacity: .5; vertical-align: middle; }
 .msg-user .msg-edit:hover { opacity: 1; }
+.about-box { display: grid; gap: 6px; padding: 10px 12px 0; }
+.about-box textarea { min-height: 64px; border: 1px solid var(--line, #2a2a2e); border-radius: 10px; padding: 8px 10px; background: transparent; color: inherit; font: inherit; resize: vertical; }
