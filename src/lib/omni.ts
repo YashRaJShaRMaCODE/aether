@@ -1,13 +1,27 @@
 import "server-only";
 
-/** Every model call goes to one router (OmniRoute), which holds the provider accounts and falls back between them. */
-export function upstream(path: string, init: { method?: string; body?: unknown; signal?: AbortSignal } = {}) {
-  return fetch(`${process.env.OMNIROUTE_URL}${path}`, {
+type Init = { method?: string; body?: unknown; signal?: AbortSignal };
+const call = (base: string | undefined, key: string | undefined, path: string, init: Init) =>
+  fetch(`${base}${path}`, {
     method: init.method ?? (init.body ? "POST" : "GET"),
-    headers: { Authorization: `Bearer ${process.env.OMNIROUTE_KEY}`, "Content-Type": "application/json" },
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
     body: init.body ? JSON.stringify(init.body) : undefined,
     signal: init.signal,
   });
+
+/**
+ * Every model call goes to one router (OmniRoute), which holds the provider accounts and falls back between them.
+ * If the router itself is down, chat calls go straight to one OpenAI-compatible provider (FALLBACK_URL/KEY/MODEL).
+ */
+export async function upstream(path: string, init: Init = {}) {
+  const res = await call(process.env.OMNIROUTE_URL, process.env.OMNIROUTE_KEY, path, init).catch(() => null);
+  const { FALLBACK_URL: url, FALLBACK_KEY: key, FALLBACK_MODEL: model } = process.env;
+  if ((res && res.status < 500) || !url || !key || path !== "/v1/chat/completions") {
+    if (!res) throw new Error("router unreachable");
+    return res;
+  }
+  const body = init.body as Record<string, unknown>;
+  return call(url, key, path, { ...init, body: { ...body, model: model ?? body.model } });
 }
 
 export type Usage = { prompt_tokens?: number; completion_tokens?: number };
