@@ -36,7 +36,8 @@ export default function Astra() {
         <Rise delay={0.18}>
           <p className="lede">Say her name, say what you want. Astra lives on your laptop, listens in Hinglish, and does the work while you keep going.</p>
           <div className="land-row">
-            <a className="btn btn-solid" href="#install">Install Astra</a>
+            <a className="btn btn-solid" href="/astra-setup.exe" download>Download for Windows</a>
+            <a className="btn" href="#install">Install with PowerShell</a>
             <a className="btn" href="/aether.apk" download>Android app</a>
             <a className="btn" href="https://github.com/YashRaJShaRMaCODE/astra" rel="noreferrer" target="_blank">Source</a>
           </div>
