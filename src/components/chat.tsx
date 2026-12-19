@@ -91,6 +91,7 @@ export default function Chat({ conversationId, initial = [], initialModel, model
   const pinned = useRef(true);
   const [talk, setTalk] = useState(false);
   const talking = useRef(false);
+  const [phase, setPhase] = useState<"listen" | "think" | "speak">("listen");
   const rec = useRef<Rec | null>(null);
 
   /** Voice mode: listen, send what was said, read the answer aloud, listen again until turned off. */
@@ -107,11 +108,13 @@ export default function Chat({ conversationId, initial = [], initialModel, model
     r.onend = async () => {
       if (!talking.current) return;
       if (!heard.trim()) return listen();
+      setPhase("think");
       const reply = await sendRef.current(heard); // latest send, so the conversation id is current
-      if (talking.current && reply) speak(reply, () => talking.current && listen());
+      if (talking.current && reply) { setPhase("speak"); speak(reply, () => talking.current && listen()); }
       else if (talking.current) listen();
     };
     rec.current = r;
+    setPhase("listen");
     r.start();
   }
   function stopTalk() {
@@ -250,6 +253,12 @@ export default function Chat({ conversationId, initial = [], initialModel, model
         )}
       </header>
 
+      {talk && (
+        <div className="voice-stage" data-phase={phase} onClick={stopTalk}>
+          <div className="voice-orb" />
+          <p className="note">{phase === "listen" ? "Listening…" : phase === "think" ? "Thinking…" : "Speaking — tap to stop"}</p>
+        </div>
+      )}
       {msgs.length === 0 ? (
         <div className="empty">
           <div>

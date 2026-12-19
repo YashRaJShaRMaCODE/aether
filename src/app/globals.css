@@ -203,3 +203,12 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .code-copy[data-done] { color: var(--ink); }
 @media (hover: none) { .code-copy { opacity: 1; } }
 .link-btn { background: none; border: 0; padding: 0; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; font: inherit; }
+
+/* Voice mode avatar: a living orb that changes with listen / think / speak. */
+.voice-stage { position: fixed; inset: 0; z-index: 50; display: grid; place-content: center; justify-items: center; gap: 28px; background: rgb(8 8 10 / .86); backdrop-filter: blur(14px); cursor: pointer; }
+.voice-orb { width: min(56vw, 240px); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff 0, #cfd3da 18%, #6b7280 55%, #1f2126 100%); box-shadow: 0 0 80px rgb(200 210 230 / .25); animation: breathe 3s var(--ease) infinite; }
+.voice-stage[data-phase="think"] .voice-orb { animation: orb-spin 1.4s linear infinite; filter: brightness(.85); }
+.voice-stage[data-phase="speak"] .voice-orb { animation: orb-talk .42s ease-in-out infinite alternate; box-shadow: 0 0 120px rgb(200 210 230 / .45); }
+@keyframes orb-spin { to { transform: rotate(360deg) scale(.92); } }
+@keyframes orb-talk { from { transform: scale(.94); } to { transform: scale(1.06); } }
+@media (prefers-reduced-motion: reduce) { .voice-orb { animation: none !important; } }
