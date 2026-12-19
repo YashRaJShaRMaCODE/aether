@@ -10,8 +10,7 @@ const install = "irm https://raw.githubusercontent.com/YashRaJShaRMaCODE/astra/m
 const pillars = [
   { n: "01", t: "Say it, done", b: "\"Astra, Arijit ke gaane chalao.\" Apps, sites, music, typing, screenshots, notes, reminders, PowerShell: she does the whole job." },
   { n: "02", t: "Speaks your language", b: "Hindi, English or Hinglish, the way you actually talk. She answers in the same language, out loud." },
-  { n: "03", t: "One account", b: "Astra thinks with your Aether key, so desktop voice and browser chat share one account and one usage page." },
-  { n: "04", t: "Works offline too", b: "No internet? Wake word, ears, brain and voice fall back to models that run on your own laptop." },
+  { n: "03", t: "One account, works offline", b: "Astra thinks with your Aether key, so voice and chat share one usage page. No internet? She falls back to models on your laptop." },
 ];
 
 const steps = [
@@ -63,7 +62,7 @@ export default function Astra() {
         </InView>
         <InView className="card" delay={0.1}>
           <pre style={{ whiteSpace: "pre-wrap", wordBreak: "break-all" }}><code>{`# PowerShell (Windows 10 or 11)\n${install}`}</code></pre>
-          <p className="note" style={{ padding: "0 4px 4px", fontSize: 13 }}>Needs a microphone and about 1.5 GB of disk. Uninstall by deleting %LOCALAPPDATA%\Astra and the Astra shortcuts.</p>
+          <p className="note" style={{ padding: "0 24px 20px", fontSize: 13 }}>Needs a microphone and about 1.5 GB of disk. Uninstall by deleting %LOCALAPPDATA%\Astra and the Astra shortcuts.</p>
         </InView>
       </section>
 
