@@ -212,3 +212,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
 @keyframes orb-spin { to { transform: rotate(360deg) scale(.92); } }
 @keyframes orb-talk { from { transform: scale(.94); } to { transform: scale(1.06); } }
 @media (prefers-reduced-motion: reduce) { .voice-orb { animation: none !important; } }
+
+.msg-user .msg-edit { margin-left: 6px; opacity: .5; vertical-align: middle; }
+.msg-user .msg-edit:hover { opacity: 1; }

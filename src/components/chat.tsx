@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { ArrowClockwise, ArrowUp, CaretDown, Check, Copy, Microphone, Paperclip, Square, Trash, Waveform, X } from "@phosphor-icons/react";
+import { ArrowClockwise, ArrowUp, CaretDown, Check, Copy, Microphone, Paperclip, PencilSimple, Square, Trash, Waveform, X } from "@phosphor-icons/react";
 import { deleteConversation } from "@/app/actions";
 
 type Part = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
@@ -90,6 +90,7 @@ export default function Chat({ conversationId, initial = [], initialModel, model
   const box = useRef<HTMLTextAreaElement>(null);
   const pinned = useRef(true);
   const [talk, setTalk] = useState(false);
+  const [editing, setEditing] = useState(false);
   const talking = useRef(false);
   const [phase, setPhase] = useState<"listen" | "think" | "speak">("listen");
   const rec = useRef<Rec | null>(null);
@@ -162,21 +163,22 @@ export default function Chat({ conversationId, initial = [], initialModel, model
     }
   }
 
-  async function send(text = input, retry = false) {
+  async function send(text = input, retry = editing) {
     const t = text.trim();
     if ((!retry && !t && !files.length) || busy) return "";
     let reply = "";
     const content: Part[] = [...files.map((f) => f.part), ...(t ? [{ type: "text" as const, text: t }] : [])];
+    const edit = retry && !!t;
     setMsgs((m) => retry
-      ? [...m.slice(0, m.findLastIndex((x) => x.role === "user") + 1), { role: "assistant", content: "" }]
+      ? [...m.slice(0, m.findLastIndex((x) => x.role === "user") + (edit ? 0 : 1)), ...(edit ? [{ role: "user" as const, content }] : []), { role: "assistant", content: "" }]
       : [...m, { role: "user", content }, { role: "assistant", content: "" }]);
-    if (!retry) { setInput(""); setFiles([]); }
+    if (!retry || edit) { setInput(""); setFiles([]); setEditing(false); }
     setError(""); setBusy(true);
     pinned.current = true;
     const ctl = new AbortController();
     abort.current = ctl;
     try {
-      const res = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(retry ? { conversationId: id, model, retry } : { conversationId: id, model, content }), signal: ctl.signal });
+      const res = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(retry ? { conversationId: id, model, retry, ...(edit && { content }) } : { conversationId: id, model, content }), signal: ctl.signal });
       const newId = res.headers.get("X-Conversation-Id") ?? (res.ok ? null : (await res.clone().json().catch(() => ({}))).conversationId);
       if (newId && !id) { setId(newId); window.history.replaceState(null, "", `/chat/${newId}`); }
       if (!res.ok || !res.body) throw new Error((await res.json().catch(() => ({}))).error ?? "Something went wrong.");
@@ -279,6 +281,7 @@ export default function Chat({ conversationId, initial = [], initialModel, model
                   ? <img alt="Attached" key={k} src={p.image_url.url} />
                   : null)}
                 {typeof m.content === "string" ? m.content : m.content.filter((p) => p.type === "text").map((p) => (p as { text: string }).text.startsWith("File: ") ? `Attached: ${(p as { text: string }).text.split("\n")[0].slice(6)}` : (p as { text: string }).text).join("\n")}
+                {i === msgs.findLastIndex((x) => x.role === "user") && id && !busy && typeof m.content !== "string" && <button aria-label="Edit message" className="icon-btn msg-edit" onClick={() => { setInput((m.content as Part[]).filter((x) => x.type === "text").map((x) => (x as { text: string }).text).join("\n")); setEditing(true); box.current?.focus(); }} title="Edit" type="button"><PencilSimple size={14} /></button>}
               </div>
             ) : (
               <div className="msg-ai" key={i}>

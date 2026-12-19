@@ -31,7 +31,8 @@ export async function POST(req: Request) {
       if (last < 0) return Response.json({ error: "Nothing to retry." }, { status: 400 });
       const stale = rows.slice(last + 1).map((m) => m.id);
       if (stale.length) await me.sb.from("messages").delete().in("id", stale);
-      content = rows[last].content as Part[];
+      if (content.length) await me.sb.from("messages").update({ content }).eq("id", rows[last].id); // edited question
+      else content = rows[last].content as Part[];
       history = rows.slice(0, last).map(({ role, content }) => ({ role, content }));
     } else {
       history = rows.map(({ role, content }) => ({ role, content }));
