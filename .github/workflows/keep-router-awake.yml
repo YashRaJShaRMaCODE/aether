@@ -1,0 +1,11 @@
+# Render's free tier sleeps after 15 idle minutes; a ping every 10 keeps the model router warm.
+name: Keep router awake
+on:
+  schedule: [{ cron: "*/10 * * * *" }]
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - run: curl -s -o /dev/null -w "%{http_code}\n" --max-time 120 https://aether-router.onrender.com/ || true

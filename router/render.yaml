@@ -1,0 +1,8 @@
+services:
+  - type: web
+    name: aether-router
+    runtime: docker
+    plan: free
+    envVars:
+      - key: STORAGE_ENCRYPTION_KEY
+        sync: false

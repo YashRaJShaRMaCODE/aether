@@ -1,11 +1,3 @@
----
-title: Aether Router
-emoji: 🪐
-colorFrom: gray
-colorTo: gray
-sdk: docker
-app_port: 7860
-pinned: false
----
+# Aether Router
 
-Private model router for Aether. Not a public service.
+OmniRoute behind Aether, run as a Render free web service from a private repo that also holds the encrypted seed database. Set `STORAGE_ENCRYPTION_KEY` on Render.

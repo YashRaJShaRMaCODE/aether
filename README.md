@@ -16,7 +16,7 @@ Aether is a private, invite-only AI workspace: a chat app in the spirit of ChatG
 ## How it fits together
 
 ```
-Browser ──► Aether (Next.js on Vercel) ──► Router (OmniRoute, private HF Space) ──► 60+ provider accounts
+Browser ──► Aether (Next.js on Vercel) ──► Router (OmniRoute, private Render service) ──► 60+ provider accounts
                 │
                 └──► Supabase (auth, chats, keys, usage; all row-level secured)
 ```
