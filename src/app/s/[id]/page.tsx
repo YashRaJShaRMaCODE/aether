@@ -24,7 +24,7 @@ export default async function Shared({ params }: { params: Promise<{ id: string 
         <h1 className="display" style={{ fontSize: 28, margin: "8px 0 24px" }}>{conv.title}</h1>
         {((msgs ?? []) as Msg[]).map((m, i) => m.role === "user"
           ? <div className="msg-user" key={i}>{text(m.content)}</div>
-          : <div className="msg-ai md" key={i}><ReactMarkdown remarkPlugins={[remarkGfm]}>{text(m.content)}</ReactMarkdown></div>)}
+          : <div className="msg-ai" key={i}><span className="orb" /><div className="prose" style={{ minWidth: 0 }}><ReactMarkdown remarkPlugins={[remarkGfm]}>{text(m.content)}</ReactMarkdown></div></div>)}
       </div>
     </main>
   );
