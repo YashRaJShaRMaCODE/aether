@@ -31,7 +31,10 @@ export default async function Home() {
 
       <nav aria-label="Main" className="land-nav">
         <Link className="mark" href="/"><Mark /> Aether</Link>
-        <Link className="btn btn-sm" href={me ? "/chat" : "/login"}>{me ? "Open Aether" : "Sign in"}</Link>
+        <span style={{ display: "flex", gap: 8 }}>
+          <Link className="btn btn-sm" href="/astra">Astra voice</Link>
+          <Link className="btn btn-sm" href={me ? "/chat" : "/login"}>{me ? "Open Aether" : "Sign in"}</Link>
+        </span>
       </nav>
 
       <section className="land-hero">

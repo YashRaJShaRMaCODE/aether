@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { ArrowUp, CaretDown, Check, Copy, Paperclip, Square, Trash, X } from "@phosphor-icons/react";
+import { ArrowUp, CaretDown, Check, Copy, Microphone, Paperclip, Square, Trash, Waveform, X } from "@phosphor-icons/react";
 import { deleteConversation } from "@/app/actions";
 
 type Part = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
@@ -36,6 +36,19 @@ function textOf(c: Msg["content"]) {
   return typeof c === "string" ? c : c.filter((p): p is Extract<Part, { type: "text" }> => p.type === "text").map((p) => p.text).join("\n");
 }
 
+type Rec = { lang: string; interimResults: boolean; start(): void; stop(): void; onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null; onend: (() => void) | null; onerror: ((e: { error: string }) => void) | null };
+
+/** Reads an answer aloud in an Indian voice, without the Markdown symbols. */
+function speak(text: string, then: () => void) {
+  const u = new SpeechSynthesisUtterance(text.replace(/```[\s\S]*?```/g, " code ").replace(/[#*_`>|~-]+/g, " ").slice(0, 1200));
+  const voices = speechSynthesis.getVoices();
+  u.voice = voices.find((v) => v.lang === "hi-IN") ?? voices.find((v) => v.lang === "en-IN") ?? null;
+  u.lang = u.voice?.lang ?? "hi-IN";
+  u.onend = then;
+  speechSynthesis.cancel();
+  speechSynthesis.speak(u);
+}
+
 function CopyBtn({ text }: { text: string }) {
   const [done, setDone] = useState(false);
   return (
@@ -62,6 +75,45 @@ export default function Chat({ conversationId, initial = [], initialModel, model
   const scroller = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const pinned = useRef(true);
+  const [talk, setTalk] = useState(false);
+  const talking = useRef(false);
+  const rec = useRef<Rec | null>(null);
+
+  /** Voice mode: listen, send what was said, read the answer aloud, listen again until turned off. */
+  function listen() {
+    const R = (window as unknown as { SpeechRecognition?: new () => Rec; webkitSpeechRecognition?: new () => Rec });
+    const Ctor = R.SpeechRecognition ?? R.webkitSpeechRecognition;
+    if (!Ctor) { setError("Voice works in Chrome, Edge and Safari."); return stopTalk(); }
+    const r = new Ctor();
+    r.lang = "hi-IN";
+    r.interimResults = true;
+    let heard = "";
+    r.onresult = (e) => { heard = Array.from(e.results).map((x) => x[0].transcript).join(""); setInput(heard); };
+    r.onerror = (e) => { if (e.error !== "no-speech" && e.error !== "aborted") { setError("Microphone is blocked. Allow it in the address bar."); stopTalk(); } };
+    r.onend = async () => {
+      if (!talking.current) return;
+      if (!heard.trim()) return listen();
+      const reply = await sendRef.current(heard); // latest send, so the conversation id is current
+      if (talking.current && reply) speak(reply, () => talking.current && listen());
+      else if (talking.current) listen();
+    };
+    rec.current = r;
+    r.start();
+  }
+  function stopTalk() {
+    talking.current = false;
+    setTalk(false);
+    rec.current?.stop();
+    if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
+  }
+  function toggleTalk() {
+    if (talking.current) return stopTalk();
+    talking.current = true;
+    setTalk(true);
+    setError("");
+    listen();
+  }
+  useEffect(() => () => { talking.current = false; rec.current?.stop(); }, []);
 
   const label = modes.find((m) => m.id === model)?.label ?? model.split("/").pop();
 
@@ -95,7 +147,8 @@ export default function Chat({ conversationId, initial = [], initialModel, model
 
   async function send(text = input) {
     const t = text.trim();
-    if ((!t && !files.length) || busy) return;
+    if ((!t && !files.length) || busy) return "";
+    let reply = "";
     const content: Part[] = [...files.map((f) => f.part), ...(t ? [{ type: "text" as const, text: t }] : [])];
     setMsgs((m) => [...m, { role: "user", content }, { role: "assistant", content: "" }]);
     setInput(""); setFiles([]); setError(""); setBusy(true);
@@ -129,6 +182,7 @@ export default function Chat({ conversationId, initial = [], initialModel, model
         setMsgs((m) => [...m.slice(0, -1), { role: "assistant", content: out, model: used }]);
       }
       if (!out) throw new Error("No answer came back. The free limit may be used up for now; try again shortly or pick another model.");
+      reply = out;
     } catch (e) {
       if ((e as Error).name !== "AbortError") {
         setError((e as Error).message);
@@ -139,7 +193,11 @@ export default function Chat({ conversationId, initial = [], initialModel, model
       abort.current = null;
       router.refresh();
     }
+    return reply;
   }
+
+  const sendRef = useRef(send);
+  useEffect(() => { sendRef.current = send; });
 
   const shown = modes.filter((m) => !filter || m.label.toLowerCase().includes(filter.toLowerCase()));
   const extra = filter ? models.filter((m) => m.toLowerCase().includes(filter.toLowerCase())).slice(0, 60) : [];
@@ -241,6 +299,9 @@ export default function Chat({ conversationId, initial = [], initialModel, model
               <Paperclip size={18} />
               <input hidden multiple onChange={(e) => { if (e.target.files) addFiles(e.target.files); e.target.value = ""; }} type="file" />
             </label>
+            <button aria-label={talk ? "Stop talking" : "Talk"} aria-pressed={talk} className="icon-btn" data-live={talk} onClick={toggleTalk} style={{ marginLeft: "auto", marginRight: 6, color: talk ? "var(--accent, currentColor)" : undefined }} title={talk ? "Voice on: tap to stop" : "Talk to Aether"} type="button">
+              {talk ? <Waveform size={18} weight="bold" /> : <Microphone size={18} />}
+            </button>
             {busy
               ? <button aria-label="Stop" className="send" onClick={() => abort.current?.abort()} type="button"><Square size={14} weight="fill" /></button>
               : <button aria-label="Send" className="send" disabled={!input.trim() && !files.length} type="submit"><ArrowUp size={18} weight="bold" /></button>}
