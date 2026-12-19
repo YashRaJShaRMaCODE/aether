@@ -6,7 +6,10 @@ Aether is a private, invite-only AI workspace: a chat app in the spirit of ChatG
 
 ## What it does
 
-- **Chat.** Streaming answers, Markdown and code, pasted screenshots and photos, text and code files, saved history with search.
+- **Chat.** Streaming answers, Markdown and code (with copy buttons), pasted screenshots and photos, text and code files, saved history with search, one-tap retry.
+- **Voice.** Tap the mic and talk in Hindi, Hinglish or English; Aether answers out loud and keeps listening until you stop it.
+- **App.** Installable on Android, iOS and desktop (Add to Home screen), opening straight into chat.
+- **Astra.** A desktop voice agent that runs on the same Aether key: [aether-yrs.vercel.app/astra](https://aether-yrs.vercel.app/astra), source at [YashRaJShaRMaCODE/astra](https://github.com/YashRaJShaRMaCODE/astra).
 - **Modes.** Aether (best answer), Think (reasoning), Code, Swift (fastest) and Vision. You can also search and pick any of the ~2,900 underlying models by name.
 - **API keys.** Mint a key, point any OpenAI SDK at `https://<site>/v1`, done. Keys are shown once and stored only as a SHA-256 fingerprint.
 - **Usage.** Requests, tokens, per-key and per-model breakdowns for the last 30 days.

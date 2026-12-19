@@ -16,8 +16,28 @@ export async function POST(req: Request) {
 
   const raw = await req.text();
   if (raw.length > MAX_BYTES) return Response.json({ error: "That message is too large. Keep attachments under 6 MB." }, { status: 413 });
-  const { conversationId, model, content } = JSON.parse(raw) as { conversationId?: string; model?: string; content: Part[] };
-  if (!Array.isArray(content) || !content.length) return Response.json({ error: "Empty message." }, { status: 400 });
+  const { conversationId, model, retry, ...body } = JSON.parse(raw) as { conversationId?: string; model?: string; content?: Part[]; retry?: boolean };
+  let content = body.content ?? [];
+  if (!retry && (!Array.isArray(content) || !content.length)) return Response.json({ error: "Empty message." }, { status: 400 });
+  if (retry && !conversationId) return Response.json({ error: "Nothing to retry." }, { status: 400 });
+
+  // Retry: drop the answers after the last question and ask it again.
+  let history: { role: string; content: unknown }[] = [];
+  if (conversationId) {
+    const { data } = await me.sb.from("messages").select("id, role, content").eq("conversation_id", conversationId).order("created_at");
+    const rows = data ?? [];
+    const last = rows.findLastIndex((m) => m.role === "user");
+    if (retry) {
+      if (last < 0) return Response.json({ error: "Nothing to retry." }, { status: 400 });
+      const stale = rows.slice(last + 1).map((m) => m.id);
+      if (stale.length) await me.sb.from("messages").delete().in("id", stale);
+      content = rows[last].content as Part[];
+      history = rows.slice(0, last).map(({ role, content }) => ({ role, content }));
+    } else {
+      history = rows.map(({ role, content }) => ({ role, content }));
+    }
+  }
+  if (typeof content === "string") content = [{ type: "text", text: content }];
 
   const hasImage = content.some((p) => p.type === "image_url");
   const chosen = modes.some((m) => m.id === model) || (model && !model.startsWith("auto/")) ? model! : modes[0].id;
@@ -31,11 +51,10 @@ export async function POST(req: Request) {
     id = data.id as string;
   }
 
-  const { data: history } = await me.sb.from("messages").select("role, content").eq("conversation_id", id).order("created_at");
-  await me.sb.from("messages").insert({ conversation_id: id, user_id: me.id, role: "user", content });
+  if (!retry) await me.sb.from("messages").insert({ conversation_id: id, user_id: me.id, role: "user", content });
 
   const up = await upstream("/v1/chat/completions", {
-    body: { model: routed, stream: true, stream_options: { include_usage: true }, messages: [{ role: "system", content: SYSTEM }, ...(history ?? []), { role: "user", content }] },
+    body: { model: routed, stream: true, stream_options: { include_usage: true }, messages: [{ role: "system", content: SYSTEM }, ...history, { role: "user", content }] },
     signal: req.signal,
   }).catch(() => null);
   if (!up?.ok || !up.body) {

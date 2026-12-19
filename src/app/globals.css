@@ -195,3 +195,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+
+/* Code block copy + retry link */
+.code-wrap { position: relative; }
+.code-copy { position: absolute; top: 8px; right: 8px; opacity: 0; transition: opacity .15s; background: #0d0d0f; }
+.code-wrap:hover .code-copy, .code-copy:focus-visible { opacity: 1; }
+.code-copy[data-done] { color: var(--ink); }
+@media (hover: none) { .code-copy { opacity: 1; } }
+.link-btn { background: none; border: 0; padding: 0; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; font: inherit; }

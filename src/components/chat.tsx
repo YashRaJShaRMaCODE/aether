@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { ArrowUp, CaretDown, Check, Copy, Microphone, Paperclip, Square, Trash, Waveform, X } from "@phosphor-icons/react";
+import { ArrowClockwise, ArrowUp, CaretDown, Check, Copy, Microphone, Paperclip, Square, Trash, Waveform, X } from "@phosphor-icons/react";
 import { deleteConversation } from "@/app/actions";
 
 type Part = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
@@ -57,6 +57,20 @@ function CopyBtn({ text }: { text: string }) {
     </button>
   );
 }
+
+/** Code blocks get their own copy button, like every chat app. */
+const md = {
+  pre: ({ children }: { children?: React.ReactNode }) => (
+    <div className="code-wrap">
+      <pre>{children}</pre>
+      <button aria-label="Copy code" className="icon-btn code-copy" onClick={(e) => {
+        const b = e.currentTarget;
+        navigator.clipboard.writeText(b.previousElementSibling?.textContent ?? "");
+        b.dataset.done = "1"; setTimeout(() => delete b.dataset.done, 1400);
+      }} type="button"><Copy size={14} /></button>
+    </div>
+  ),
+};
 
 export default function Chat({ conversationId, initial = [], initialModel, models, modes, title }: {
   conversationId?: string; initial?: Msg[]; initialModel?: string; models: string[]; modes: Mode[]; title?: string;
@@ -145,18 +159,21 @@ export default function Chat({ conversationId, initial = [], initialModel, model
     }
   }
 
-  async function send(text = input) {
+  async function send(text = input, retry = false) {
     const t = text.trim();
-    if ((!t && !files.length) || busy) return "";
+    if ((!retry && !t && !files.length) || busy) return "";
     let reply = "";
     const content: Part[] = [...files.map((f) => f.part), ...(t ? [{ type: "text" as const, text: t }] : [])];
-    setMsgs((m) => [...m, { role: "user", content }, { role: "assistant", content: "" }]);
-    setInput(""); setFiles([]); setError(""); setBusy(true);
+    setMsgs((m) => retry
+      ? [...m.slice(0, m.findLastIndex((x) => x.role === "user") + 1), { role: "assistant", content: "" }]
+      : [...m, { role: "user", content }, { role: "assistant", content: "" }]);
+    if (!retry) { setInput(""); setFiles([]); }
+    setError(""); setBusy(true);
     pinned.current = true;
     const ctl = new AbortController();
     abort.current = ctl;
     try {
-      const res = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ conversationId: id, model, content }), signal: ctl.signal });
+      const res = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(retry ? { conversationId: id, model, retry } : { conversationId: id, model, content }), signal: ctl.signal });
       const newId = res.headers.get("X-Conversation-Id") ?? (res.ok ? null : (await res.clone().json().catch(() => ({}))).conversationId);
       if (newId && !id) { setId(newId); window.history.replaceState(null, "", `/chat/${newId}`); }
       if (!res.ok || !res.body) throw new Error((await res.json().catch(() => ({}))).error ?? "Something went wrong.");
@@ -258,9 +275,13 @@ export default function Chat({ conversationId, initial = [], initialModel, model
               <div className="msg-ai" key={i}>
                 <span className="orb" data-live={busy && i === msgs.length - 1} />
                 <div style={{ minWidth: 0 }}>
-                  <div className="prose"><ReactMarkdown remarkPlugins={[remarkGfm]}>{textOf(m.content) || " "}</ReactMarkdown></div>
+                  <div className="prose"><ReactMarkdown components={md} remarkPlugins={[remarkGfm]}>{textOf(m.content) || " "}</ReactMarkdown></div>
                   {!(busy && i === msgs.length - 1) && textOf(m.content) && (
-                    <div className="msg-meta"><CopyBtn text={textOf(m.content)} />{m.model && <span className="mono">{m.model}</span>}</div>
+                    <div className="msg-meta">
+                      <CopyBtn text={textOf(m.content)} />
+                      {i === msgs.length - 1 && id && <button aria-label="Try again" className="icon-btn" onClick={() => send("", true)} title="Try again" type="button"><ArrowClockwise size={15} /></button>}
+                      {m.model && <span className="mono">{m.model}</span>}
+                    </div>
                   )}
                 </div>
               </div>
@@ -307,7 +328,7 @@ export default function Chat({ conversationId, initial = [], initialModel, model
               : <button aria-label="Send" className="send" disabled={!input.trim() && !files.length} type="submit"><ArrowUp size={18} weight="bold" /></button>}
           </div>
         </form>
-        {error ? <p className="hint note err" role="alert">{error}</p> : <p className="hint">Aether can be wrong. Check anything important.</p>}
+        {error ? <p className="hint note err" role="alert">{error}{id && !busy && <> <button className="link-btn" onClick={() => send("", true)} type="button">Try again</button></>}</p> : <p className="hint">Aether can be wrong. Check anything important.</p>}
       </div>
     </>
   );

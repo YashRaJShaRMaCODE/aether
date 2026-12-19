@@ -19,7 +19,8 @@ const display = localFont({
 export const metadata: Metadata = {
   title: { default: "Aether", template: "%s · Aether" },
   description: "Every leading AI model behind one quiet interface and one API key.",
-  icons: { icon: "/icon.svg" },
+  icons: { icon: "/icon.svg", apple: "/apple-icon.png" },
+  appleWebApp: { capable: true, title: "Aether", statusBarStyle: "black-translucent" },
 };
 
 export const viewport: Viewport = { themeColor: "#09090a", colorScheme: "dark" };
