@@ -33,7 +33,7 @@ export default async function Home() {
         <Link className="mark" href="/"><Mark /> Aether</Link>
         <span style={{ display: "flex", gap: 8 }}>
           <a className="btn btn-sm" href="/aether.apk" download>Android app</a>
-          <Link className="btn btn-sm" href="/astra">Astra voice</Link>
+          <Link className="btn btn-sm hide-sm" href="/astra">Astra voice</Link>
           <Link className="btn btn-sm" href={me ? "/chat" : "/login"}>{me ? "Open Aether" : "Sign in"}</Link>
         </span>
       </nav>
