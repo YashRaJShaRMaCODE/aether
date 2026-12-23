@@ -3,6 +3,9 @@ name: Keep router awake
 on:
   schedule: [{ cron: "*/10 * * * *" }]
   workflow_dispatch:
+permissions:
+  contents: read
+
 jobs:
   ping:
     runs-on: ubuntu-latest
