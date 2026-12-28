@@ -82,7 +82,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .land-links { display: flex; flex-wrap: wrap; gap: 0 24px; }
 .land-links a { padding: 6px 0; }
 .land-links a:hover { color: var(--ink); }
-.steps { list-style: decimal; max-width: 46ch; font-size: 15px; padding-left: 20px; margin: 0; display: grid; gap: 10px; }
+.note.steps { list-style: decimal; max-width: 46ch; font-size: 15px; padding-left: 20px; margin: 0; display: grid; gap: 10px; }
 .steps b { color: var(--ink); font-weight: 550; }
 .steps a { text-decoration: underline; text-underline-offset: 3px; }
 .land-code h2 { font-size: clamp(40px, 5.5vw, 84px); margin: 16px 0 20px; }
