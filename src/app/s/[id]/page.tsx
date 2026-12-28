@@ -1,11 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
-import type { Msg } from "@/components/chat";
+import { Mark } from "@/components/mark";
+import { Answer, Question, textOf, type Msg } from "@/components/message";
 import { anon } from "@/lib/supabase";
 
-const text = (c: Msg["content"]) => typeof c === "string" ? c : c.map((p) => p.type === "text" ? p.text : "").join("\n");
+export const metadata = { title: "Shared chat", robots: { index: false } };
 
 /** Read-only view of a chat its owner shared. */
 export default async function Shared({ params }: { params: Promise<{ id: string }> }) {
@@ -20,11 +19,11 @@ export default async function Shared({ params }: { params: Promise<{ id: string 
   return (
     <main className="thread" style={{ minHeight: "100dvh" }}>
       <div className="thread-inner">
-        <p className="eyebrow"><Link href="/">Aether</Link> · shared chat</p>
-        <h1 className="display" style={{ fontSize: 28, margin: "8px 0 24px" }}>{conv.title}</h1>
+        <nav aria-label="Main" className="shared-nav"><Link className="mark" href="/"><Mark size={20} /> Aether</Link><span className="note">Shared chat, read only</span></nav>
+        <h1 className="display" style={{ fontSize: 28, margin: 0 }}>{conv.title}</h1>
         {((msgs ?? []) as Msg[]).map((m, i) => m.role === "user"
-          ? <div className="msg-user" key={i}>{text(m.content)}</div>
-          : <div className="msg-ai" key={i}><span className="orb" /><div className="prose" style={{ minWidth: 0 }}><ReactMarkdown remarkPlugins={[remarkGfm]}>{text(m.content)}</ReactMarkdown></div></div>)}
+          ? <div className="msg-user" key={i}><Question content={m.content} /></div>
+          : <div className="msg-ai" key={i}><span className="orb" /><Answer text={textOf(m.content)} /></div>)}
       </div>
     </main>
   );

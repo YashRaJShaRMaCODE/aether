@@ -38,12 +38,13 @@ export default function Sidebar({ conversations, me }: { conversations: Conv[]; 
 
   return (
     <>
-      <button aria-label="Open menu" className="icon-btn burger" onClick={() => setOpen(true)} type="button"><List size={20} /></button>
-      <aside className="side" data-open={open} onClick={(e) => (e.target as HTMLElement).closest("a") && setOpen(false)}>
+      <button aria-expanded={open} aria-label="Open menu" className="icon-btn burger" onClick={() => setOpen(true)} type="button"><List size={20} /></button>
+      {open && <div className="scrim side-scrim" onClick={() => setOpen(false)} />}
+      <aside className="side" data-open={open} onKeyDown={(e) => e.key === "Escape" && setOpen(false)} onClick={(e) => (e.target as HTMLElement).closest("a") && setOpen(false)}>
         <div className="side-top">
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
             <Link className="mark" href="/"><Mark size={20} /> Aether</Link>
-            <button aria-label="Close menu" className="icon-btn burger-close" onClick={() => setOpen(false)} style={{ display: open ? "inline-grid" : "none" }} type="button"><X size={18} /></button>
+            {open && <button aria-label="Close menu" autoFocus className="icon-btn" onClick={() => setOpen(false)} type="button"><X size={18} /></button>}
           </div>
           <Link className="btn btn-sm side-new" href="/chat"><NotePencil size={16} /> New chat</Link>
           <input aria-label="Search chats" className="field side-search" onChange={(e) => setQ(e.target.value)} placeholder="Search chats" value={q} />
@@ -54,7 +55,7 @@ export default function Sidebar({ conversations, me }: { conversations: Conv[]; 
             <div key={g}>
               <div className="side-group">{g}</div>
               {list.map((c) => (
-                <Link aria-current={path === `/chat/${c.id}` ? "page" : undefined} className="side-item" href={`/chat/${c.id}`} key={c.id}>{c.title}</Link>
+                <Link aria-current={path === `/chat/${c.id}` ? "page" : undefined} className="side-item" href={`/chat/${c.id}`} key={c.id} title={c.title}>{c.title}</Link>
               ))}
             </div>
           ))}

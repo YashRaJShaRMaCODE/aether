@@ -2,13 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
-import { ArrowClockwise, ArrowUp, CaretDown, Check, Copy, Link as LinkIcon, Microphone, Paperclip, PencilSimple, Square, Trash, UserGear, Waveform, X } from "@phosphor-icons/react";
+import { ArrowClockwise, ArrowUp, CaretDown, Link as LinkIcon, Microphone, Paperclip, PencilSimple, Square, Trash, UserGear, Waveform, X } from "@phosphor-icons/react";
 import { deleteConversation, shareConversation } from "@/app/actions";
+import ConfirmButton from "./confirm-button";
+import CopyButton from "./copy-button";
+import { Answer, Question, textOf, type Msg, type Part } from "./message";
 
-type Part = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
-export type Msg = { id?: string; role: "user" | "assistant"; content: string | Part[]; model?: string | null };
 type Mode = { id: string; label: string; note: string };
 type Attachment = { name: string; part: Part; preview?: string };
 
@@ -32,10 +31,6 @@ async function shrink(file: File) {
   return c.toDataURL("image/jpeg", 0.86);
 }
 
-function textOf(c: Msg["content"]) {
-  return typeof c === "string" ? c : c.filter((p): p is Extract<Part, { type: "text" }> => p.type === "text").map((p) => p.text).join("\n");
-}
-
 type Rec = { lang: string; interimResults: boolean; start(): void; stop(): void; onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null; onend: (() => void) | null; onerror: ((e: { error: string }) => void) | null };
 
 /** Reads an answer aloud in an Indian voice, without the Markdown symbols. */
@@ -48,29 +43,6 @@ function speak(text: string, then: () => void) {
   speechSynthesis.cancel();
   speechSynthesis.speak(u);
 }
-
-function CopyBtn({ text }: { text: string }) {
-  const [done, setDone] = useState(false);
-  return (
-    <button aria-label="Copy" className="icon-btn" onClick={() => { navigator.clipboard.writeText(text); setDone(true); setTimeout(() => setDone(false), 1400); }} type="button">
-      {done ? <Check size={15} /> : <Copy size={15} />}
-    </button>
-  );
-}
-
-/** Code blocks get their own copy button, like every chat app. */
-const md = {
-  pre: ({ children }: { children?: React.ReactNode }) => (
-    <div className="code-wrap">
-      <pre>{children}</pre>
-      <button aria-label="Copy code" className="icon-btn code-copy" onClick={(e) => {
-        const b = e.currentTarget;
-        navigator.clipboard.writeText(b.previousElementSibling?.textContent ?? "");
-        b.dataset.done = "1"; setTimeout(() => delete b.dataset.done, 1400);
-      }} type="button"><Copy size={14} /></button>
-    </div>
-  ),
-};
 
 export default function Chat({ conversationId, initial = [], initialModel, models, modes, title }: {
   conversationId?: string; initial?: Msg[]; initialModel?: string; models: string[]; modes: Mode[]; title?: string;
@@ -85,6 +57,8 @@ export default function Chat({ conversationId, initial = [], initialModel, model
   const [filter, setFilter] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [shared, setShared] = useState(false);
+  const pickerBtn = useRef<HTMLButtonElement>(null);
   const abort = useRef<AbortController | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
@@ -208,16 +182,36 @@ export default function Chat({ conversationId, initial = [], initialModel, model
       if (!out) throw new Error("No answer came back. The free limit may be used up for now; try again shortly or pick another model.");
       reply = out;
     } catch (e) {
-      if ((e as Error).name !== "AbortError") {
-        setError((e as Error).message);
-        setMsgs((m) => (m.at(-1)?.role === "assistant" && !textOf(m.at(-1)!.content) ? m.slice(0, -1) : m));
-      }
+      if ((e as Error).name !== "AbortError") setError((e as Error).message);
+      setMsgs((m) => (m.at(-1)?.role === "assistant" && !textOf(m.at(-1)!.content) ? m.slice(0, -1) : m));
     } finally {
       setBusy(false);
       abort.current = null;
       router.refresh();
     }
     return reply;
+  }
+
+  function closeMenu() {
+    setMenu(false);
+    setFilter("");
+    pickerBtn.current?.focus();
+  }
+  function pick(m: string) { setModel(m); closeMenu(); }
+
+  /** Puts a sent message back in the composer, with its files as attachments again. */
+  function edit(parts: Part[]) {
+    const isFile = (p: Part) => p.type === "image_url" || p.text.startsWith("File: ");
+    setFiles(parts.filter(isFile).map((part) => part.type === "image_url" ? { name: "Picture", part, preview: part.image_url.url } : { name: part.text.split("\n")[0].slice(6), part }));
+    setInput(textOf(parts.filter((p) => !isFile(p))));
+    setEditing(true);
+    box.current?.focus();
+  }
+
+  async function share() {
+    if (!id || !(await shareConversation(id))) return setError("Could not share this chat.");
+    const url = `${location.origin}/s/${id}`;
+    await navigator.clipboard.writeText(url).then(() => { setShared(true); setTimeout(() => setShared(false), 2500); }, () => setError(`Shared. Copy the link yourself: ${url}`));
   }
 
   const sendRef = useRef(send);
@@ -229,43 +223,44 @@ export default function Chat({ conversationId, initial = [], initialModel, model
   return (
     <>
       <header className="chat-head">
-        <div className="picker">
-          <button aria-expanded={menu} aria-haspopup="listbox" className="picker-btn" onClick={() => setMenu((v) => !v)} type="button">
-            {label} <CaretDown size={13} />
+        <div className="picker" onKeyDown={(e) => e.key === "Escape" && menu && closeMenu()}>
+          <button aria-expanded={menu} aria-label={`Model: ${label}`} className="picker-btn" onClick={() => (menu ? closeMenu() : setMenu(true))} ref={pickerBtn} type="button">
+            <span>{label}</span> <CaretDown size={13} />
           </button>
+          {menu && <div className="scrim" onClick={closeMenu} />}
           {menu && (
-            <div className="picker-menu" onKeyDown={(e) => e.key === "Escape" && setMenu(false)} role="listbox">
-              <input aria-label="Find a model" autoFocus className="field side-search" onChange={(e) => setFilter(e.target.value)} placeholder={`Search ${models.length} models`} style={{ marginBottom: 6 }} value={filter} />
+            <div className="picker-menu">
+              <input aria-label="Find a model" autoFocus className="field side-search" onChange={(e) => setFilter(e.target.value)} placeholder={models.length ? `Search ${models.length} models` : "Search models"} style={{ marginBottom: 6 }} value={filter} />
               {shown.map((m) => (
-                <button aria-selected={m.id === model} className="picker-opt" key={m.id} onClick={() => { setModel(m.id); setMenu(false); }} role="option" type="button">
+                <button aria-pressed={m.id === model} className="picker-opt" key={m.id} onClick={() => pick(m.id)} type="button">
                   {m.label}<small>{m.note}</small>
                 </button>
               ))}
               {extra.length > 0 && <div className="picker-sep">Specific models</div>}
               {extra.map((m) => (
-                <button aria-selected={m === model} className="picker-opt mono" key={m} onClick={() => { setModel(m); setMenu(false); }} role="option" style={{ fontSize: 12.5 }} type="button">{m}</button>
+                <button aria-pressed={m === model} className="picker-opt mono" key={m} onClick={() => pick(m)} style={{ fontSize: 12.5 }} type="button">{m}</button>
               ))}
-              {!filter && <p className="note" style={{ padding: "8px 12px", fontSize: 12 }}>Type to search every model by name.</p>}
+              {filter && !shown.length && !extra.length && <p className="note" role="status" style={{ padding: "8px 12px" }}>No model matches “{filter}”.</p>}
+              {!filter && models.length > 0 && <p className="note" style={{ padding: "8px 12px", fontSize: 12 }}>Type to search every model by name.</p>}
             </div>
           )}
         </div>
         {id && (
-          <form action={deleteConversation} style={{ position: "absolute", right: 12, display: "flex", gap: 4 }}>
-            <button aria-label="Share chat" className="icon-btn" onClick={async (e) => {
-              const b = e.currentTarget;
-              if (await shareConversation(id)) { await navigator.clipboard.writeText(`${location.origin}/s/${id}`); b.dataset.done = "1"; b.title = "Link copied"; }
-              else setError("Could not share this chat.");
-            }} title="Share: copy a read-only link" type="button"><LinkIcon size={16} /></button>
+          <form action={deleteConversation} className="chat-actions">
+            {shared && <span className="note ok" role="status">Link copied</span>}
+            <button aria-label="Share chat" className="icon-btn" onClick={share} title="Share: copy a read-only link" type="button"><LinkIcon size={16} /></button>
             <input name="id" type="hidden" value={id} />
-            <button aria-label="Delete chat" className="icon-btn" title={`Delete “${title ?? "chat"}”`} type="submit"><Trash size={16} /></button>
+            <ConfirmButton ask="Delete?" className="icon-btn" label={`Delete “${title ?? "chat"}”`}><Trash size={16} /></ConfirmButton>
           </form>
         )}
       </header>
 
       {talk && (
-        <div className="voice-stage" data-phase={phase} onClick={stopTalk}>
+        <div aria-label="Voice chat" aria-modal="true" className="voice-stage" data-phase={phase} onClick={stopTalk} onKeyDown={(e) => e.key === "Escape" && stopTalk()} role="dialog">
           <div className="voice-orb" />
-          <p className="note">{phase === "listen" ? "Listening…" : phase === "think" ? "Thinking…" : "Speaking — tap to stop"}</p>
+          <p role="status">{phase === "listen" ? "Listening" : phase === "think" ? "Thinking" : "Speaking"}</p>
+          <p className="note voice-heard">{phase === "listen" ? input || "Say something in Hindi or English" : ""}</p>
+          <button autoFocus className="btn" type="button">Stop</button>
         </div>
       )}
       {msgs.length === 0 ? (
@@ -280,24 +275,20 @@ export default function Chat({ conversationId, initial = [], initialModel, model
         </div>
       ) : (
         <div className="thread" onScroll={(e) => { const el = e.currentTarget; pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; }} ref={scroller}>
-          <div className="thread-inner" aria-live="polite">
+          <div className="thread-inner">
             {msgs.map((m, i) => m.role === "user" ? (
               <div className="msg-user" key={i}>
-                {typeof m.content !== "string" && m.content.map((p, k) => p.type === "image_url"
-                  // eslint-disable-next-line @next/next/no-img-element -- user-pasted data URL
-                  ? <img alt="Attached" key={k} src={p.image_url.url} />
-                  : null)}
-                {typeof m.content === "string" ? m.content : m.content.filter((p) => p.type === "text").map((p) => (p as { text: string }).text.startsWith("File: ") ? `Attached: ${(p as { text: string }).text.split("\n")[0].slice(6)}` : (p as { text: string }).text).join("\n")}
-                {i === msgs.findLastIndex((x) => x.role === "user") && id && !busy && typeof m.content !== "string" && <button aria-label="Edit message" className="icon-btn msg-edit" onClick={() => { setInput((m.content as Part[]).filter((x) => x.type === "text").map((x) => (x as { text: string }).text).join("\n")); setEditing(true); box.current?.focus(); }} title="Edit" type="button"><PencilSimple size={14} /></button>}
+                <Question content={m.content} />
+                {i === msgs.findLastIndex((x) => x.role === "user") && id && !busy && typeof m.content !== "string" && <button aria-label="Edit message" className="icon-btn msg-edit" onClick={() => edit(m.content as Part[])} title="Edit" type="button"><PencilSimple size={14} /></button>}
               </div>
             ) : (
               <div className="msg-ai" key={i}>
                 <span className="orb" data-live={busy && i === msgs.length - 1} />
                 <div style={{ minWidth: 0 }}>
-                  <div className="prose"><ReactMarkdown components={md} remarkPlugins={[remarkGfm]}>{textOf(m.content) || " "}</ReactMarkdown></div>
-                  {!(busy && i === msgs.length - 1) && textOf(m.content) && (
+                  <Answer text={textOf(m.content)} />
+                  {busy && i === msgs.length - 1 ? !textOf(m.content) && <p className="note">Thinking…</p> : (
                     <div className="msg-meta">
-                      <CopyBtn text={textOf(m.content)} />
+                      <CopyButton name="Copy answer" text={textOf(m.content)} />
                       {i === msgs.length - 1 && id && <button aria-label="Try again" className="icon-btn" onClick={() => send("", true)} title="Try again" type="button"><ArrowClockwise size={15} /></button>}
                       {m.model && <span className="mono">{m.model}</span>}
                     </div>
@@ -309,8 +300,10 @@ export default function Chat({ conversationId, initial = [], initialModel, model
         </div>
       )}
 
+      <p className="sr-only" role="status">{busy ? "Aether is answering" : msgs.at(-1)?.role === "assistant" ? "Answer ready" : ""}</p>
       <div className="composer-wrap">
         <form className="composer" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); addFiles(e.dataTransfer.files); }} onSubmit={(e) => { e.preventDefault(); send(); }}>
+          {editing && <p className="note">Editing your last message. <button className="link-btn" onClick={() => { setEditing(false); setInput(""); setFiles([]); }} type="button">Cancel</button></p>}
           {files.length > 0 && (
             <div className="attach-row">
               {files.map((f, i) => (
@@ -327,6 +320,7 @@ export default function Chat({ conversationId, initial = [], initialModel, model
             <div className="about-box">
               <label className="note" htmlFor="about">What should Aether know about you and how should it reply?</label>
               <textarea id="about" maxLength={1500} onChange={(e) => { setAbout(e.target.value); localStorage.setItem("aether-about", e.target.value); }} placeholder="I'm a student in Jaipur. Reply in short Hinglish." rows={3} value={about} />
+              <p className="note">Saved on this device as you type.</p>
             </div>
           )}
           <label className="sr-only" htmlFor="prompt">Message</label>
@@ -354,7 +348,7 @@ export default function Chat({ conversationId, initial = [], initialModel, model
               : <button aria-label="Send" className="send" disabled={!input.trim() && !files.length} type="submit"><ArrowUp size={18} weight="bold" /></button>}
           </div>
         </form>
-        {error ? <p className="hint note err" role="alert">{error}{id && !busy && <> <button className="link-btn" onClick={() => send("", true)} type="button">Try again</button></>}</p> : <p className="hint">Aether can be wrong. Check anything important.</p>}
+        {error ? <p className="hint note err" role="alert">{error}{id && !busy && msgs.at(-1)?.role === "user" && <> <button className="link-btn" onClick={() => send("", true)} type="button">Try again</button></>}</p> : <p className="hint">Aether can be wrong. Check anything important.</p>}
       </div>
     </>
   );
