@@ -1,6 +1,6 @@
+import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import Chrome from "@/components/chrome";
 import { Mark } from "@/components/mark";
 import { Rise } from "@/components/reveal";
 import { signInWithGoogle, signOut } from "../actions";
@@ -16,8 +16,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
 
   return (
     <main className="auth">
-      <Chrome className="land-chrome" />
-      <div className="land-veil" />
+      <Image alt="" className="auth-back" fill priority sizes="100vw" src="/stills/exchange.webp" />
       <Rise className="auth-box">
         <Link className="mark" href="/"><Mark /> Aether</Link>
         {user ? (
