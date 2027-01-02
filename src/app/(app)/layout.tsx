@@ -9,7 +9,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <div className="shell">
       <Sidebar conversations={data ?? []} me={{ name: me.name, email: me.email, avatar: me.avatar, isAdmin: me.isAdmin }} />
-      <div className="main">{children}</div>
+      <main className="main">{children}</main>
     </div>
   );
 }

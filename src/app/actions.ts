@@ -85,3 +85,29 @@ export async function removeMember(form: FormData) {
   await me.sb.from("allowed_emails").delete().eq("email", email);
   revalidatePath("/admin");
 }
+
+/** A request for Pro, or the reason someone doesn't want it. Sending again replaces the earlier one. */
+export async function planNote(_: unknown, form: FormData): Promise<{ ok?: boolean; error?: string }> {
+  const me = await member();
+  if (!me) return { error: "Sign in first." };
+  const kind = form.get("kind") === "upgrade" ? "upgrade" : "why_not";
+  const text = String(form.get("text") ?? "").trim().slice(0, 500);
+  if (kind === "why_not" && !text) return { error: "Write a line first." };
+  const { data: had } = await me.sb.from("plan_notes").update({ text }).eq("user_id", me.id).eq("kind", kind).select("kind");
+  if (!had?.length) {
+    const { error } = await me.sb.from("plan_notes").insert({ kind, text });
+    if (error) return { error: "Could not send it. Try again." };
+  }
+  revalidatePath("/plan");
+  return { ok: true };
+}
+
+export async function grantPro(_: unknown, form: FormData): Promise<{ ok?: string; error?: string }> {
+  const me = await member();
+  if (!me?.isAdmin) return { error: "Only admins can do this." };
+  const email = String(form.get("email") ?? "").trim().toLowerCase();
+  const { data, error } = await me.sb.rpc("grant_pro", { p_email: email, p_days: Number(form.get("days")) });
+  if (error || !data) return { error: "Nothing changed. Check the email: they must have signed in once." };
+  revalidatePath("/admin");
+  return { ok: email };
+}
