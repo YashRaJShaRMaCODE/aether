@@ -100,7 +100,7 @@
 .door { display: flex; flex-direction: column; justify-content: flex-end; gap: 14px; min-height: 380px; padding: clamp(22px, 3vw, 40px); border-radius: 12px; transition: filter 0.3s; }
 .door:hover { filter: brightness(1.14); }
 .door-blue { background: linear-gradient(160deg, #31506b, #0f1c29 75%); }
-.door-copper { background: url(/stills/sand.webp) 77% center / cover, #10151b; position: relative; }
+.door-copper { background: url(/stills/astra.webp) 88% center / cover, #10151b; position: relative; }
 .door pre { margin: 0 0 auto; font: 14px/1.9 var(--font-mono); color: #b9d2e6; white-space: pre-wrap; overflow-wrap: anywhere; }
 .site .door p { color: #e6e3db; }
 .door-copper::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(transparent 20%, #05070a 88%); }
@@ -127,6 +127,24 @@
 .say input { width: 100%; max-width: 480px; height: 60px; padding: 0 18px; font: 500 22px var(--font-sans); color: var(--paper); background: #e5d7b9; border: 1.5px solid var(--paper); border-radius: 8px; margin-top: -10px; }
 .say figure { margin: 0; } .say canvas { width: 100%; height: auto; display: block; border-radius: 4px; box-shadow: 0 2px 0 #8f6a3e, 0 34px 50px -18px rgb(60 40 10 / 0.6); }
 
+/* Astra: what she said, and somewhere to tell her things */
+.says.bolo { display: grid; grid-template-columns: minmax(0, 1fr); justify-content: stretch; gap: 12px; left: clamp(16px, 4vw, 48px); right: auto; width: min(520px, 38vw); }
+.pin:has(.bolo)::before { background: linear-gradient(90deg, var(--night) 24%, color-mix(in srgb, var(--night) 82%, transparent) 33%, color-mix(in srgb, var(--night) 28%, transparent) 43%, transparent 54%); }
+.pin:has(.bolo) ~ .beat { justify-content: flex-start; padding-top: clamp(92px, 15svh, 150px); gap: 20px; width: min(600px, 42vw); }
+.line { display: grid; gap: 2px; } .line b { font: 460 clamp(22px, 2vw, 30px)/1.15 var(--font-display); font-stretch: var(--head); } .line span { color: var(--soft); font-size: 16px; overflow-wrap: anywhere; }
+.bolo form { display: flex; gap: 8px; }
+.bolo input { flex: 1; min-width: 0; height: 48px; padding: 0 16px; font: 500 17px var(--font-sans); color: var(--paper); background: color-mix(in srgb, var(--night) 84%, transparent); border: 1px solid color-mix(in srgb, var(--paper) 45%, transparent); border-radius: 8px; }
+.bolo input::placeholder { color: var(--soft); }
+.bolo form .btn { min-height: 48px; } .bolo .btn[aria-pressed="true"] { border-color: var(--light); color: var(--light); }
+.says.bolo .chips { flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; scrollbar-width: none; mask: linear-gradient(90deg, #000 88%, transparent); } .bolo .chips button { flex: none; }
+.site .bolo .small { max-width: none; font-size: 13px; }
+.day ol { list-style: none; margin: clamp(36px, 5vw, 72px) 0 0; padding: 0; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: clamp(36px, 5vw, 72px) clamp(16px, 2.4vw, 36px); align-items: end; }
+.day li { grid-column: span 7; } .day li:nth-child(4n + 2), .day li:nth-child(4n + 3) { grid-column: span 5; }
+.day img { width: 100%; height: auto; display: block; border-radius: 10px; }
+.day h3 { margin: 18px 0 6px; font: 460 clamp(20px, 1.9vw, 28px)/1.2 var(--font-display); font-stretch: var(--head); } .day time { color: var(--light); margin-right: 8px; font-variant-numeric: tabular-nums; }
+.site .facts a { color: var(--paper); text-decoration: underline; text-underline-offset: 3px; }
+.faq details { border-bottom: 1px solid var(--rule); } .faq summary { cursor: pointer; padding: 18px 0; font-size: 20px; font-weight: 560; } .site .faq p { padding-bottom: 22px; max-width: 58ch; }
+
 .foot { background: #0b0a09; color: #b5aa97; font-size: 15px; }
 .foot-in { max-width: 1400px; margin: 0 auto; padding: 40px clamp(16px, 4vw, 48px); display: flex; flex-wrap: wrap; gap: 20px 60px; justify-content: space-between; }
 .foot nav { display: flex; flex-wrap: wrap; gap: 4px 24px; } .foot a { display: inline-block; padding: 8px 0; color: #efe6d2; } .foot a:hover, .foot p a { text-decoration: underline; text-underline-offset: 4px; }
@@ -136,10 +154,11 @@
   .pin::before, .room::before { background: linear-gradient(180deg, var(--night) 12%, color-mix(in srgb, var(--night) 70%, transparent) 42%, transparent 60%); }
   .scene { background-position: 77% center !important; }
   .pin::before { background: linear-gradient(180deg, var(--night) 34%, transparent 50%); }
-  .beat { width: 100%; justify-content: flex-start; padding-top: 96px; gap: 18px; animation: beat linear both; animation-timeline: view(); }
+  .beat { width: 100%; justify-content: flex-start; padding-top: 96px; gap: 18px; }
   .site .ticket { left: 16px; right: 16px; bottom: 12px; padding: 8px 14px; }
   .says { left: 16px; right: 16px; width: auto; justify-content: flex-start; bottom: 16px; }
   .says .chips { flex-wrap: nowrap; overflow-x: auto; margin: 0 -16px; padding: 0 16px; justify-content: flex-start; scrollbar-width: none; } .says .chips button { flex: none; }
+  .says.bolo { width: auto; left: 16px; right: 16px; gap: 8px; bottom: 10px; } .pin:has(.bolo)::before { background: linear-gradient(180deg, var(--night) 20%, transparent 36%); } .pin:has(.bolo) ~ .beat { width: 100%; padding-top: 88px; gap: 14px; } .line span { font-size: 15px; } .site .bolo .small { font-size: 12px; } .day li:nth-child(n) { grid-column: 1 / -1; } .pin:has(.bolo) .scene { background-position: right center !important; }
   .room { align-content: start; } .room::before { display: none; } .room .board { position: relative; inset: auto; order: 2; height: 58svh; }
   .room-text { width: 100%; padding-top: 92px; padding-bottom: 20px; gap: 16px; } .room .keys { display: none; }
   .site .caller { min-height: 4.1em; }
@@ -148,6 +167,11 @@
   .code-hero, .say { align-content: start; } .door { min-height: 280px; }
   .plates li { grid-template-columns: minmax(126px, 0.5fr) 1fr; gap: 14px; }
   .lines:not([data-over]) { bottom: 110px; }
+}
+@media (max-aspect-ratio: 3/4) { .pin:has(.bolo) .scene { background-image: url(/stills/astra-tall.webp) !important; background-position: center !important; } }
+@supports (animation-timeline: view()) {
+  .pin:has(.bolo) ~ .beat { animation: beat linear both; animation-timeline: view(); }
+  @media (max-width: 900px), (max-aspect-ratio: 23/20) { .beat { animation: beat linear both; animation-timeline: view(); } }
 }
 /* On a phone each line of the story is read above the board, then makes way */
 @keyframes beat { 0%, 38% { opacity: 0; } 47%, 58% { opacity: 1; } 70%, 100% { opacity: 0; } }
