@@ -1,3 +1,4 @@
+import { PLANS, PRO_PRICE } from "@/lib/plan";
 import Image from "next/image";
 import Link from "next/link";
 import CopyButton from "@/components/copy-button";
@@ -23,7 +24,7 @@ const FAQ = [
   { q: "Can she do something I did not want?", a: "Sending a WhatsApp, closing an app, running a command, locking, restarting and shutting down all need your spoken haan first." },
   { q: "Where do my words go?", a: "Your speech is turned into text on the laptop. That text goes to Aether to work out the answer, or stays on the laptop if you use a local model. If you add your own Groq or Deepgram key, the sound goes to them instead." },
   { q: "What does she remember?", a: "What you tell her to. It is kept in one file on your laptop." },
-  { q: "What does she cost?", a: "Nothing. She is free and her source is open under the MIT licence." },
+  { q: "What does she cost?", a: `Nothing for what most days need. Pro is ₹${PRO_PRICE} a month and adds unlimited routines and reminders. It never renews on its own. Her source is open under the MIT licence.` },
   { q: "Does she work on a Mac or a phone?", a: "Not yet. Windows 10 and 11 only, with a microphone and about 1.5 GB of space." },
 ];
 
@@ -59,7 +60,22 @@ export default function Astra() {
       <section className="wide facts">
         <InView><h3>Talks the way you talk</h3><p>“Volume thoda kam karo, then open my notes.” Mixed Hindi and English is normal to her.</p></InView>
         <InView><h3>No internet, still there</h3><p>She falls back to smaller models on the laptop itself.</p></InView>
-        <InView><h3>Free, and you can check</h3><p>No plan, no card. Every line she runs on is <a href="https://github.com/YashRaJShaRMaCODE/astra">open to read</a>.</p></InView>
+        <InView><h3>You can check</h3><p>No card to start. Every line she runs on is <a href="https://github.com/YashRaJShaRMaCODE/astra">open to read</a>.</p></InView>
+      </section>
+
+      <section className="wide split" id="pro">
+        <InView>
+          <h2>Say one line. She does the whole list.</h2>
+          <p>“Jab main bolu kaam shuru, mail, notes aur music khol dena.” Teach her once. After that, “kaam shuru” is enough.</p>
+        </InView>
+        <table className="plan-table">
+          <thead><tr><th scope="col"><span className="sr-only">What she does</span></th><th scope="col">Free</th><th scope="col">Pro</th></tr></thead>
+          <tbody>
+            {PLANS.map(([what, free, pro]) => <tr key={what}><th scope="row">{what}</th><td>{free}</td><td>{pro}</td></tr>)}
+            <tr><th scope="row">Price</th><td>₹0</td><td>₹{PRO_PRICE} a month</td></tr>
+          </tbody>
+          <caption>Everyone starts with 14 days of Pro, no card. When they end, nothing you saved is deleted.</caption>
+        </table>
       </section>
 
       <section className="wide split">

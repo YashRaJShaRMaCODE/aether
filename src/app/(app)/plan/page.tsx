@@ -1,18 +1,11 @@
 import Link from "next/link";
 import { member } from "@/lib/supabase";
-import { PRO_PRICE, daysLeft } from "@/lib/plan";
+import { PLANS, PRO_PRICE, daysLeft } from "@/lib/plan";
 import NoteForm from "./note-form";
 
 export const metadata = { title: "Astra plan" };
 
 const day = (d: string) => new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" });
-
-const ROWS = [
-  ["Talking to her, opening apps, files, notes, browser", "Yes", "Yes"],
-  ["Routines: one line, many jobs", "3", "No limit"],
-  ["Repeating reminders: water, tea, breaks", "3", "No limit"],
-  ["Routines that start on their own each day", "No", "Yes"],
-];
 
 export default async function Plan() {
   const me = (await member())!;
@@ -37,7 +30,7 @@ export default async function Plan() {
         <table className="plan-table">
           <thead><tr><th scope="col">What she does</th><th scope="col">Free</th><th scope="col">Pro</th></tr></thead>
           <tbody>
-            {ROWS.map(([what, free, pro]) => <tr key={what}><th scope="row">{what}</th><td>{free}</td><td>{pro}</td></tr>)}
+            {PLANS.map(([what, free, pro]) => <tr key={what}><th scope="row">{what}</th><td>{free}</td><td>{pro}</td></tr>)}
             <tr><th scope="row">Price</th><td>₹0</td><td>₹{PRO_PRICE} a month</td></tr>
           </tbody>
         </table>

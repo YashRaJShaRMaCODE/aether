@@ -203,6 +203,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .plan-table thead th { font-size: 13px; color: var(--mute); }
 .plan-table td { width: 22%; }
 .plan-table td:last-child { font-weight: 550; }
+.plan-table caption { caption-side: bottom; padding-top: 14px; text-align: left; font-size: 14px; color: var(--mute); }
 .plan-form { display: grid; gap: 12px; justify-items: start; margin-top: 16px; }
 .codeblock { margin: 0 0 28px; padding: 18px; overflow-x: auto; font-family: var(--font-mono); font-size: 13px; line-height: 1.7; color: #c9cdd3; }
 

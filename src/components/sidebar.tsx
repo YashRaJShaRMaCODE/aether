@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useMemo, useState } from "react";
-import { ChartBar, Key, List, Microphone, NotePencil, SignOut, UsersThree, X } from "@phosphor-icons/react";
+import { ChartBar, Key, List, Microphone, NotePencil, SignOut, Star, UsersThree, X } from "@phosphor-icons/react";
 import { signOut } from "@/app/actions";
 import { Mark } from "./mark";
 
@@ -33,6 +33,7 @@ export default function Sidebar({ conversations, me }: { conversations: Conv[]; 
     { href: "/keys", label: "API keys", Icon: Key },
     { href: "/usage", label: "Usage", Icon: ChartBar },
     { href: "/astra", label: "Astra voice app", Icon: Microphone },
+    { href: "/plan", label: "Astra plan", Icon: Star },
     ...(me.isAdmin ? [{ href: "/admin", label: "Members", Icon: UsersThree }] : []),
   ];
 
